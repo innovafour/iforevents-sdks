@@ -42,7 +42,48 @@ then `Iforevents.track(...)`, `Iforevents.page(...)`, `Iforevents.identify(...)`
 
 Everything from `@iforevents/core`'s `IForeventsAPIConfig` plus `autoTrack`,
 `appVersion`, `context`, `integrations`, `disableApi`. `persistQueue` is on
-by default here.
+by default here. `errors` turns on error tracking (above).
+
+## Error tracking
+
+Turn it on with `errors`. Unhandled errors and promise rejections are sent
+to the **Errors** page of the dashboard, grouped into issues, with the
+clicks, console lines, navigations, requests and tracked events that came
+before them (breadcrumbs) and crash-free rates per release.
+
+```ts
+const analytics = createBrowserIforevents("pk_...", {
+  errors: {
+    release: "shop@2.1.0", // the same value you upload the source maps with
+    environment: "production",
+    sampleRate: 1,
+    ignoreErrors: [/ResizeObserver loop/],
+    beforeSend: (event) => event, // change it, or return null to drop it
+  },
+});
+
+try {
+  await checkout();
+} catch (error) {
+  analytics.captureException(error, { tags: { step: "payment" } });
+}
+analytics.captureMessage("payment provider slow", "warning");
+analytics.errors?.setUser({ email: "ada@example.com" });
+analytics.errors?.addBreadcrumb({ category: "cart", message: "coupon applied" });
+```
+
+Script tag: `data-errors="true" data-release="shop@2.1.0"` (and
+`data-environment`, `data-errors-sample-rate`), then
+`Iforevents.captureException(error)`.
+
+Breadcrumbs keep the URL path but never the query string. The SDK drops
+repeated errors, sends at most 30 a minute (`maxEventsPerMinute`) and backs
+off when the api says so. To read minified stack traces, upload the source
+maps of each build from CI with [`@iforevents/cli`](../cli):
+
+```bash
+npx @iforevents/cli sourcemaps upload dist --release shop@2.1.0
+```
 
 ## Heatmaps
 

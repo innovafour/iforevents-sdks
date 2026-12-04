@@ -13,6 +13,11 @@ the public **project key** as the only credential.
 | [`@iforevents/react`](packages/react) | React (hooks, provider) | `npm i @iforevents/react` |
 | [`@iforevents/next`](packages/next) | Next.js App Router + server | `npm i @iforevents/next` |
 | [`@iforevents/react-native`](packages/react-native) | React Native / Expo | `npm i @iforevents/react-native` |
+| [`@iforevents/cli`](packages/cli) | CI: upload source maps and debug symbols for error tracking | `npx @iforevents/cli` |
+
+The browser and Node packages also do error tracking (`errors: true`):
+crashes and errors grouped into issues, breadcrumbs, readable stack traces
+from source maps, and crash-free rates per release.
 
 Adapters (one call fans out to every vendor you add):
 

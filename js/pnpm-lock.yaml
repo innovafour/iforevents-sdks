@@ -43,6 +43,8 @@ importers:
         specifier: ^26.0.0
         version: 26.1.0
 
+  packages/cli: {}
+
   packages/core: {}
 
   packages/ga4:

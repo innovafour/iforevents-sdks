@@ -4,7 +4,7 @@
  *
  *   <script src="https://iforevents.com/sdk/v1/iforevents.min.js" async
  *           data-project-key="pk_..." data-base-url="https://api.iforevents.com"
- *           data-auto-track="true"></script>
+ *           data-auto-track="true" data-errors="true" data-release="shop@2.1.0"></script>
  */
 import { IforeventsStatic } from "./static";
 
@@ -27,5 +27,12 @@ export { IforeventsStatic as Iforevents };
   if (script?.dataset.appVersion) opts.appVersion = script.dataset.appVersion;
   if (script?.dataset.heatmaps === "false") opts.heatmaps = false;
   else if (script?.dataset.heatmapsSampleRate) opts.heatmaps = { sampleRate: Number(script.dataset.heatmapsSampleRate) };
+  if (script?.dataset.errors === "true" || script?.dataset.release) {
+    const errors: Record<string, unknown> = {};
+    if (script?.dataset.release) errors.release = script.dataset.release;
+    if (script?.dataset.environment) errors.environment = script.dataset.environment;
+    if (script?.dataset.errorsSampleRate) errors.sampleRate = Number(script.dataset.errorsSampleRate);
+    opts.errors = errors;
+  }
   IforeventsStatic.init(key, opts);
 })();

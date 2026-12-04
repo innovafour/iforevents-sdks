@@ -1,6 +1,6 @@
 {
   "name": "@iforevents/node",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "IForevents analytics SDK for Node.js servers: batching, retries, graceful shutdown, pluggable integrations",
   "license": "MIT",
   "repository": {

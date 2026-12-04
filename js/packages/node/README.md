@@ -25,6 +25,37 @@ await iforevents.track("invoice_paid", { amount: 120, currency: "USD" });
 process.on("SIGTERM", () => shutdown().finally(() => process.exit(0)));
 ```
 
+## Error tracking
+
+```ts
+import express from "express";
+import { createIforevents, expressErrorHandler } from "@iforevents/node";
+
+const client = await createIforevents({
+  projectKey: process.env.IFOREVENTS_PROJECT_KEY!,
+  errors: { release: "billing@3.1.0" }, // or IFOREVENTS_RELEASE, else npm_package_version
+});
+
+const app = express();
+// ...routes...
+app.use(expressErrorHandler(client.errors!)); // after the routes, before your error handlers
+
+try {
+  await sendInvoice();
+} catch (error) {
+  await client.captureException(error, { user: { id: customerId } });
+}
+```
+
+With `errors` on, an uncaught exception or an unhandled rejection is sent
+as a fatal error before the process exits with code 1, as Node does
+without handlers (`unhandledRejection: "warn"` keeps the process running;
+the process keeps running too when your own `uncaughtException` handler is
+installed). Each process start is a session, so the dashboard shows
+crash-free rates per release. Express errors with a status under 500 are
+not sent. Tracked events become breadcrumbs. Upload the source maps of a
+bundled server with [`@iforevents/cli`](../cli).
+
 Adapters: `@iforevents/mixpanel`, `@iforevents/amplitude`, `@iforevents/segment`, `@iforevents/posthog`.
 
 ```ts
