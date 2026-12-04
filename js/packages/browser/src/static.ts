@@ -1,4 +1,4 @@
-import type { IntegrationResult, PageOptions, Properties } from "@iforevents/core";
+import type { CaptureOptions, ErrorLevel, IntegrationResult, PageOptions, Properties } from "@iforevents/core";
 import { createBrowserIforevents, type BrowserIforevents, type BrowserIforeventsOptions, type QueuedCall } from "./browser";
 
 /**
@@ -8,7 +8,7 @@ import { createBrowserIforevents, type BrowserIforevents, type BrowserIforevents
  * through `window.iforevents.push([...])` are replayed in order.
  */
 export class IforeventsStatic {
-  static readonly version = "0.2.0";
+  static readonly version = "0.3.0";
   private static client: BrowserIforevents | null = null;
 
   static init(projectKey: string, options: BrowserIforeventsOptions = {}): BrowserIforevents {
@@ -35,6 +35,13 @@ export class IforeventsStatic {
   }
   static reset(): Promise<IntegrationResult[]> {
     return IforeventsStatic.need("reset").reset();
+  }
+  /** Sends an error you caught (error tracking must be on: `errors: true`). Before init it is ignored. */
+  static captureException(error: unknown, options?: CaptureOptions): Promise<string | null> {
+    return IforeventsStatic.client ? IforeventsStatic.client.captureException(error, options) : Promise.resolve(null);
+  }
+  static captureMessage(message: string, level?: ErrorLevel | CaptureOptions): Promise<string | null> {
+    return IforeventsStatic.client ? IforeventsStatic.client.captureMessage(message, level) : Promise.resolve(null);
   }
   static flush(): Promise<IntegrationResult[]> {
     return IforeventsStatic.client ? IforeventsStatic.client.flush() : Promise.resolve([]);

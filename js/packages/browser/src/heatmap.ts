@@ -456,6 +456,8 @@ export class HeatmapRecorder {
   // Every TICK_MS while the page is visible: time on page, and time on
   // screen for every 5% band at least half visible.
   private tick(): void {
+    // A timer can outlive the page (a torn-down test environment, a frozen tab).
+    if (typeof window === "undefined") return;
     const s = this.state;
     const now = Date.now();
     const elapsed = Math.min(now - this.lastTick, 5 * TICK_MS);

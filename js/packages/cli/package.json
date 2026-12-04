@@ -1,0 +1,21 @@
+{
+  "name": "@iforevents/cli",
+  "version": "0.1.0",
+  "description": "IForevents command line: upload source maps and debug symbols (Flutter, dSYM, ProGuard) from CI so error stack traces are readable",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/innovafour/iforevents-sdks.git", "directory": "js/packages/cli" },
+  "homepage": "https://iforevents.com/docs/errors",
+  "keywords": ["iforevents", "error-tracking", "crash-reporting", "sourcemaps", "dsym", "proguard", "flutter", "cli"],
+  "type": "module",
+  "bin": { "iforevents": "./dist/cli.js" },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "tsup src/index.ts src/cli.ts --format esm --dts --clean --target node18",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "engines": { "node": ">=18" }
+}

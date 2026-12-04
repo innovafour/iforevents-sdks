@@ -1,4 +1,8 @@
 import {
+  ErrorBreadcrumbsIntegration,
+  type CaptureOptions,
+  type ErrorLevel,
+  type ErrorTracker,
   attributionFromURL,
   nextAttribution,
   parseAttributionState,
@@ -16,6 +20,7 @@ import {
   type Storage,
 } from "@iforevents/core";
 import { SDK_VERSION, browserContext, browserEventContext } from "./context";
+import { createBrowserErrorTracker, type BrowserErrorOptions } from "./errors";
 import { HeatmapRecorder, type HeatmapOptions, type HeatmapPayload } from "./heatmap";
 
 export interface BrowserIforeventsOptions extends Omit<IForeventsAPIConfig, "projectKey" | "userAgent" | "fetch"> {
@@ -42,6 +47,13 @@ export interface BrowserIforeventsOptions extends Omit<IForeventsAPIConfig, "pro
    * turns it off, an object tunes it.
    */
   heatmaps?: boolean | HeatmapOptions;
+  /**
+   * Error tracking: unhandled errors and promise rejections, breadcrumbs
+   * (clicks, console, navigation, requests, tracked events) and crash-free
+   * sessions, sent to /v1/events/error. Default false; `true` turns it on
+   * with the defaults, an object tunes it (release, sampleRate, beforeSend).
+   */
+  errors?: boolean | BrowserErrorOptions;
   onResult?: (results: IntegrationResult[]) => void;
 }
 
@@ -53,6 +65,12 @@ export interface BrowserIforevents {
   api: IForeventsAPIIntegration | null;
   /** The heatmap recorder, or null when heatmaps are off. */
   heatmaps: HeatmapRecorder | null;
+  /** The error tracker, or null when error tracking is off. */
+  errors: ErrorTracker | null;
+  /** Sends an error you caught. Resolves with the event id, or null when error tracking is off or the error was dropped. */
+  captureException(error: unknown, options?: CaptureOptions): Promise<string | null>;
+  /** Sends a message (`info` by default) as an error event. */
+  captureMessage(message: string, level?: ErrorLevel | CaptureOptions): Promise<string | null>;
   track(name: string, properties?: Properties): Promise<IntegrationResult[]>;
   /** `page()`, `page(props)` or `page(name, props)`; path, url, referrer and title are added unless overridden. */
   page(nameOrProperties?: string | Properties, properties?: Properties, options?: PageOptions): Promise<IntegrationResult[]>;
@@ -126,12 +144,27 @@ function pageProperties(overrides: Properties): Properties {
  * optional automatic page views on history changes.
  */
 export function createBrowserIforevents(projectKey: string, options: BrowserIforeventsOptions = {}): BrowserIforevents {
-  const { integrations = [], autoTrack = false, appVersion = "", context = {}, disableApi = false, attribution = true, heatmaps = true, onResult, ...apiConfig } = options;
+  const { integrations = [], autoTrack = false, appVersion = "", context = {}, disableApi = false, attribution = true, heatmaps = true, errors = false, onResult, ...apiConfig } = options;
   const attribute = attribution ? attributionTracker() : (p: Properties | undefined) => p ?? {};
   const storage = apiConfig.storage ?? pickStorage();
   const api = disableApi ? null : new IForeventsAPIIntegration({ persistQueue: true, eventContext: () => browserEventContext(appVersion), ...apiConfig, projectKey, storage });
+  const errorTracking =
+    errors !== false
+      ? createBrowserErrorTracker(projectKey, {
+          debug: apiConfig.debug,
+          logger: apiConfig.logger,
+          ...(errors === true ? {} : errors),
+          baseUrl: apiConfig.baseUrl,
+          appVersion,
+          userId: () => api?.currentUserId,
+          startSession: false,
+        })
+      : null;
+  const tracker = errorTracking?.tracker ?? null;
+  // Navigation breadcrumbs come from the history itself, not from page views.
+  const crumbs = tracker ? [new ErrorBreadcrumbsIntegration(tracker, { pages: false })] : [];
   const iforevents = new Iforevents({
-    integrations: api ? [api, ...integrations] : integrations,
+    integrations: [...(api ? [api] : []), ...integrations, ...crumbs],
     context: () => browserContext({ device_app_version: appVersion, ...context }),
     debug: apiConfig.debug,
     logger: apiConfig.logger,
@@ -147,6 +180,17 @@ export function createBrowserIforevents(projectKey: string, options: BrowserIfor
     iforevents,
     api,
     heatmaps: recorder,
+    errors: tracker,
+    captureException: async (error, captureOptions) => {
+      if (!tracker) return null;
+      await ready;
+      return tracker.captureException(error, captureOptions);
+    },
+    captureMessage: async (message, level) => {
+      if (!tracker) return null;
+      await ready;
+      return tracker.captureMessage(message, level);
+    },
     track: async (name, properties) => {
       await ready;
       await identifying;
@@ -179,6 +223,8 @@ export function createBrowserIforevents(projectKey: string, options: BrowserIfor
     shutdown: async () => {
       await ready;
       await recorder?.stop();
+      errorTracking?.uninstall();
+      await tracker?.flush();
       return iforevents.shutdown();
     },
   };
@@ -194,6 +240,8 @@ export function createBrowserIforevents(projectKey: string, options: BrowserIfor
     });
     if (autoTrack) setupAutoTracking(client, () => lastPath, (p) => (lastPath = p));
     if (recorder) void ready.then(() => recorder.start());
+    // After init, so the session start carries this visitor's id.
+    if (errorTracking) void ready.then(() => errorTracking.startSession());
   }
   return client;
 }

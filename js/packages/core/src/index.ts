@@ -18,3 +18,17 @@ export {
   withAttribution,
   type AttributionState,
 } from "./attribution";
+export {
+  ErrorTracker,
+  exceptionsFrom,
+  newEventId,
+  type Breadcrumb,
+  type CaptureOptions,
+  type ErrorReport,
+  type ErrorLevel,
+  type ErrorTrackerConfig,
+  type ErrorUser,
+  type ExceptionValue,
+} from "./crash/tracker";
+export { parseStack, filenameOf, isInApp, MAX_FRAMES, type StackFrame } from "./crash/stacktrace";
+export { ErrorBreadcrumbsIntegration } from "./crash/breadcrumbs";

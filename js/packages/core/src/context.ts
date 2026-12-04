@@ -1,7 +1,7 @@
 import type { EventContext, Properties } from "./types";
 
 export const SDK_NAME = "@iforevents/core";
-export const SDK_VERSION = "0.1.0";
+export const SDK_VERSION = "0.2.0";
 
 /** Runtime label for server context. */
 export function detectRuntime(): string {
