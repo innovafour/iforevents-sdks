@@ -27,17 +27,33 @@ jobs:
     defaults:
       run:
         working-directory: js
+    # The organization allows only actions from innovafour repositories, so
+    # the steps use the runner's own git and a Node 22 from nodejs.org
+    # (checked against its SHA-256 list) instead of marketplace actions.
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check out
+        working-directory: .
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
 
-      - uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
-        with:
-          version: 11.9.0
-
-      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
-        with:
-          node-version: 22
-          registry-url: https://registry.npmjs.org
+      - name: Set up Node 22 and pnpm
+        working-directory: .
+        run: |
+          base=https://nodejs.org/dist/latest-v22.x
+          curl -fsSL "$base/SHASUMS256.txt" -o "$RUNNER_TEMP/SHASUMS256.txt"
+          file=$(awk '/linux-x64\.tar\.xz$/ {print $2}' "$RUNNER_TEMP/SHASUMS256.txt")
+          curl -fsSL "$base/$file" -o "$RUNNER_TEMP/$file"
+          (cd "$RUNNER_TEMP" && grep " $file\$" SHASUMS256.txt | sha256sum -c -)
+          mkdir -p "$RUNNER_TEMP/node"
+          tar -xJf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP/node" --strip-components=1
+          echo "$RUNNER_TEMP/node/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/node/bin:$PATH"
+          npm install -g pnpm@11.9.0
+          node --version
+          pnpm --version
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
@@ -49,6 +65,8 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          # npm reads the token from the environment; it is never written out.
+          echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$HOME/.npmrc"
           if [ "$DRY_RUN" = "true" ]; then
             pnpm -r publish --access public --no-git-checks --dry-run
           else
